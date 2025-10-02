@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MedTrack - Light</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom font for a clean look */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease;
+        }
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #e0f2fe; } /* Light blue track */
+        ::-webkit-scrollbar-thumb { background: #93c5fd; border-radius: 4px; } /* Medium blue thumb */
+        ::-webkit-scrollbar-thumb:hover { background: #60a5fa; } /* Darker blue on hover */
+
+        /* Hide the default contentEditable outline */
+        [contenteditable]:focus {
+            outline: none;
+        }
+
+        /* Responsive grid adjustments */
+        #medicine-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1.5rem; /* gap-6 */
+        }
+
+        @media (min-width: 640px) { /* sm */
+            #medicine-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        @media (min-width: 1024px) { /* lg */
+            #medicine-grid {
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+            }
+        }
+        /* Style for the slot buttons */
+        .slot-button {
+            padding: 0.5rem 0.75rem;
+            border-radius: 9999px; /* Full rounded */
+            font-weight: 600; /* Semi-bold */
+            transition: all 0.15s ease-in-out;
+            cursor: pointer;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+            white-space: nowrap; /* Prevent button text wrapping */
+        }
+        .slot-taken {
+            color: white;
+            background-color: rgb(34 197 94); /* green-500 */
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
+            transform: scale(1.05);
+        }
+        .slot-untaken {
+            color: rgb(75 85 99); /* gray-600 */
+            background-color: rgba(255, 255, 255, 0.8);
+            border: 2px solid rgb(156 163 175); /* gray-400 */
+            box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.2);
+        }
+        .slot-untaken:hover {
+            transform: translateY(-1px);
+            background-color: white;
+        }
+
+        /* Adjusted card style for a more interactive look */
+        .medicine-card {
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease-in-out;
+        }
+        .medicine-card:hover {
+             transform: translateY(-3px);
+             box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-blue-100 flex flex-col p-4 sm:p-8">
+
+    <header class="text-center mb-10">
+        <h1 class="text-5xl font-extrabold text-blue-900 tracking-tight">MedTrack</h1>
+        <p class="text-blue-600 mt-2 text-lg">Daily Medication Checklist (Morning, Noon, Night)</p>
+    </header>
+
+    <main class="container mx-auto max-w-6xl flex-grow">
+        <div id="message-box" class="hidden fixed top-4 right-4 z-50 p-3 rounded-xl shadow-lg text-white font-medium transition-opacity duration-300"></div>
+
+        <!-- Medicine Grid Container -->
+        <div id="medicine-grid">
+            <!-- Medicine cards will be injected here -->
+        </div>
+    </main>
+
+    <footer class="mt-12 mb-4 text-center flex justify-center items-center flex-wrap">
+        <!-- Reset Button -->
+        <button id="reset-button"
+            class="px-8 py-3 bg-red-500 text-white font-bold rounded-xl shadow-lg hover:bg-red-600 transition duration-150 transform hover:scale-105 active:scale-95 m-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-2" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7.04v3.297a1 1 0 11-2 0V3a1 1 0 011-1zm14 2a1 1 0 00-1 1v2.101a7.002 7.002 0 01-11.601 2.566 1 1 0 101.885.666A5.002 5.002 0 0014.001 12.96v-3.297a1 1 0 10-2 0V17a1 1 0 002 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 101.885-.666A5.002 5.002 0 0014.001 12.96v3.297a1 1 0 102 0V5a1 1 0 00-1-1z" clip-rule="evenodd" />
+            </svg>
+            Reset Daily Status
+        </button>
+
+        <!-- Tip Jar Link - Now calls the modal function -->
+        <a href="javascript:void(0);" id="tip-jar-link" 
+            onclick="openTipJarModal()"
+            class="mx-6 my-2 sm:my-0 px-4 py-2 text-sm bg-yellow-400 text-yellow-900 font-bold rounded-full shadow-lg hover:bg-yellow-500 transition transform hover:scale-105 active:scale-95 border-2 border-yellow-500 hover:border-yellow-600 cursor-pointer">
+            <span class="text-lg mr-1">☕</span> Tip the Developer
+        </a>
+
+        <!-- Restore Hidden Button -->
+        <button id="restore-hidden-button"
+            class="px-6 py-3 bg-blue-500 text-white font-bold rounded-xl shadow-lg hover:bg-blue-600 transition duration-150 transform hover:scale-105 active:scale-95 m-2">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block mr-2" viewBox="0 0 20 20" fill="currentColor">
+                <path d="M10 2a1 1 0 011 1v2a1 1 0 01-2 0V3a1 1 0 011-1zM4.304 4.304a1 1 0 011.414 0l1.414 1.414a1 1 0 01-1.414 1.414L4.304 5.718a1 1 0 010-1.414zM2 10a1 1 0 011-1h2a1 1 0 110 2H3a1 1 0 01-1-1zM4.304 15.696a1 1 0 011.414 0l1.414-1.414a1 1 0 01-1.414-1.414l-1.414 1.414a1 1 0 010 1.414zM10 18a1 1 0 01-1-1v-2a1 1 0 112 0v2a1 1 0 01-1 1zM15.696 15.696a1 1 0 01-1.414 0l-1.414-1.414a1 1 0 011.414-1.414l1.414 1.414a1 1 0 010 1.414zM18 10a1 1 0 01-1 1h-2a1 1 0 110-2h2a1 1 0 011 1zM15.696 4.304a1 1 0 01-1.414 0l-1.414 1.414a1 1 0 011.414 1.414l1.414-1.414a1 1 0 010-1.414z" />
+            </svg>
+            Restore Hidden
+        </button>
+    </footer>
+
+    <!-- Tip Jar Modal Structure (Hidden by default) -->
+    <div id="tip-modal" class="hidden fixed inset-0 bg-black bg-opacity-70 z-50 flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-xl shadow-2xl max-w-sm w-full text-center transform transition-all scale-100">
+            <!-- Modal Content will be loaded by JavaScript -->
+        </div>
+    </div>
+
+    <script>
+        // --- Configuration ---
+        const LOCAL_STORAGE_KEY = 'medtrackData';
+        const NUM_MEDICINES = 10;
+        const PASTEL_COLORS = [
+            'bg-pink-300', 'bg-purple-300', 'bg-indigo-300', 'bg-blue-300', 'bg-green-300',
+            'bg-teal-300', 'bg-yellow-300', 'bg-orange-300', 'bg-red-300', 'bg-lime-300'
+        ];
+        const TIME_SLOTS = ['morning', 'noon', 'night'];
+        
+        // --- Monetization Configuration (PLACEHOLDERS - UPDATE THESE!) ---
+        // 1. PayPal link removed as requested.
+        const PAYPAL_ME_LINK = 'https://paypal.me/AttilaMusinsky'; 
+        // 2. Your direct bank transfer details
+        const IBAN_ACCOUNT = 'SK26 0900 0000 0005 1284 3773'; 
+        const BIC_SWIFT_CODE = 'GIBASKBXXXX'; // <--- UPDATED BIC/SWIFT CODE
+        const ACCOUNT_HOLDER = 'Attila Mušinský';
+
+
+        // --- State Management ---
+        let appState = {
+            lastResetDate: '',
+            medicines: []
+        };
+
+        /**
+         * Utility function to get today's date in YYYY-MM-DD format.
+         * @returns {string} Current date string.
+         */
+        function getTodayDateString() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        /**
+         * Shows a temporary notification message on the screen.
+         * @param {string} message The message to display.
+         * @param {string} type 'success' or 'error' to determine color.
+         */
+        function showNotification(message, type = 'success') {
+            const box = document.getElementById('message-box');
+            box.textContent = message;
+            box.className = 'fixed top-4 right-4 z-50 p-3 rounded-xl shadow-lg font-medium transition-opacity duration-300';
+
+            if (type === 'success') {
+                box.classList.add('bg-green-500');
+            } else if (type === 'error') {
+                box.classList.add('bg-red-500');
+            }
+
+            box.classList.remove('hidden', 'opacity-0');
+            box.classList.add('opacity-100');
+
+            setTimeout(() => {
+                box.classList.remove('opacity-100');
+                box.classList.add('opacity-0');
+                setTimeout(() => box.classList.add('hidden'), 300);
+            }, 3000);
+        }
+
+        /**
+         * Loads state from localStorage or initializes default state.
+         * Includes logic to add the new 'active' property for backwards compatibility.
+         * @returns {void}
+         */
+        function loadState() {
+            try {
+                const storedData = localStorage.getItem(LOCAL_STORAGE_KEY);
+                if (storedData) {
+                    const parsedData = JSON.parse(storedData);
+                    
+                    // Check if the structure is generally correct
+                    const isStructurallyValid = parsedData &&
+                        Array.isArray(parsedData.medicines) &&
+                        parsedData.medicines.length === NUM_MEDICINES;
+
+                    if (isStructurallyValid) {
+                        appState = parsedData;
+                        // Ensure all medicines have the 'slots' and 'active' properties (for updates from older versions)
+                        appState.medicines.forEach(med => {
+                            if (!med.slots || typeof med.slots !== 'object') {
+                                med.slots = { morning: false, noon: false, night: false };
+                            }
+                            if (typeof med.active === 'undefined') {
+                                med.active = true;
+                            }
+                        });
+                        console.log("State loaded from storage.");
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error("Error loading or parsing state from localStorage:", e);
+                // Fallthrough to initialize default state
+            }
+
+            // Default initial state
+            appState.lastResetDate = getTodayDateString();
+            appState.medicines = Array.from({ length: NUM_MEDICINES }, (_, i) => ({
+                id: i + 1,
+                name: `Medicine ${i + 1}`,
+                slots: {
+                    morning: false,
+                    noon: false,
+                    night: false,
+                },
+                active: true, // New property: true by default
+                color: PASTEL_COLORS[i % PASTEL_COLORS.length]
+            }));
+
+            console.log("Default state initialized.");
+            saveState();
+        }
+
+        /**
+         * Saves the current appState to localStorage.
+         * @returns {void}
+         */
+        function saveState() {
+            try {
+                localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error("Error saving state to localStorage:", e);
+                showNotification('Error saving data locally!', 'error');
+            }
+        }
+
+        /**
+         * Checks if the last saved state is from today. If not, resets all time slots
+         * and updates the reset date to implement the midnight reset functionality.
+         * @returns {void}
+         */
+        function checkAndResetDailyData() {
+            const today = getTodayDateString();
+
+            if (appState.lastResetDate !== today) {
+                console.log(`Daily reset triggered. Last reset: ${appState.lastResetDate}, Today: ${today}`);
+                
+                // Reset all slots for all medicines
+                appState.medicines.forEach(med => {
+                    med.slots.morning = false;
+                    med.slots.noon = false;
+                    med.slots.night = false;
+                });
+                // Update the reset date
+                appState.lastResetDate = today;
+
+                showNotification('Daily reset successful! All slots marked as untaken.', 'success');
+                saveState();
+            } else {
+                console.log("Data is up-to-date for today. No daily reset needed.");
+            }
+        }
+
+        /**
+         * Helper function to get the status classes for a slot button.
+         * @param {boolean} isTaken Status of the slot.
+         * @returns {string} Tailwind classes.
+         */
+        function getSlotClasses(isTaken) {
+            return isTaken ? 'slot-button slot-taken' : 'slot-button slot-untaken';
+        }
+
+        /**
+         * Renders the medicine grid based on the current appState.
+         * @returns {void}
+         */
+        function renderGrid() {
+            const grid = document.getElementById('medicine-grid');
+            grid.innerHTML = ''; // Clear existing content
+
+            // Filter to only show active medicines
+            const activeMedicines = appState.medicines.filter(med => med.active);
+
+            activeMedicines.forEach(med => {
+                const bgColor = med.color;
+
+                // Check if ALL slots are taken to slightly dim the entire card
+                const allTaken = med.slots.morning && med.slots.noon && med.slots.night;
+                
+                // Added 'relative' class to position the close button absolutely within the card
+                const containerClass = allTaken
+                    ? `${bgColor} opacity-60 border-4 border-white relative`
+                    : `${bgColor} opacity-100 border-4 border-gray-400 relative`;
+                
+                const medicineCard = document.createElement('div');
+                medicineCard.id = `med-card-${med.id}`;
+                medicineCard.className = `p-6 rounded-2xl aspect-square flex flex-col items-center justify-between medicine-card ${containerClass}`;
+                medicineCard.setAttribute('data-id', med.id);
+
+                medicineCard.innerHTML = `
+                    <!-- Close Button (X) -->
+                    <button class="absolute top-2 right-2 p-1 text-blue-900/60 hover:text-red-600 transition"
+                        onclick="event.stopPropagation(); toggleActiveStatus(${med.id}, false);"
+                        title="Hide this medicine">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+
+                    <div class="flex-grow flex flex-col items-center justify-center w-full mt-4">
+                        <!-- Medicine Name (Editable) -->
+                        <span id="med-name-${med.id}"
+                            class="text-xl sm:text-2xl font-extrabold text-center leading-tight text-blue-900 mb-6 overflow-hidden overflow-ellipsis whitespace-nowrap w-full block px-1"
+                            title="Click to edit name"
+                            contenteditable="true"
+                            data-original-name="${med.name}">
+                            ${med.name}
+                        </span>
+                        
+                        <!-- Time Slot Buttons -->
+                        <div class="w-full flex flex-col space-y-2 text-sm sm:text-base">
+                            <!-- Morning -->
+                            <button id="slot-${med.id}-morning"
+                                class="${getSlotClasses(med.slots.morning)}"
+                                onclick="toggleTakenStatus(${med.id}, 'morning')">
+                                ${med.slots.morning ? '&#10003; Morning' : 'Morning'}
+                            </button>
+
+                            <!-- Noon -->
+                            <button id="slot-${med.id}-noon"
+                                class="${getSlotClasses(med.slots.noon)}"
+                                onclick="toggleTakenStatus(${med.id}, 'noon')">
+                                ${med.slots.noon ? '&#10003; Noon' : 'Noon'}
+                            </button>
+
+                            <!-- Night -->
+                            <button id="slot-${med.id}-night"
+                                class="${getSlotClasses(med.slots.night)}"
+                                onclick="toggleTakenStatus(${med.id}, 'night')">
+                                ${med.slots.night ? '&#10003; Night' : 'Night'}
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                grid.appendChild(medicineCard);
+
+                // Add event listeners for name editing
+                const nameElement = document.getElementById(`med-name-${med.id}`);
+
+                // Save on blur (when user clicks away)
+                nameElement.addEventListener('blur', (e) => saveNameEdit(med.id, e.target.textContent));
+
+                // Save on Enter key press
+                nameElement.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault(); // Prevent new line
+                        e.target.blur(); // Trigger blur event to save
+                    }
+                });
+
+                // Set initial text content and attributes
+                nameElement.textContent = med.name;
+            });
+        }
+
+        /**
+         * Toggles the 'taken' status of a specific time slot for a medicine and re-renders.
+         * @param {number} id The ID of the medicine.
+         * @param {string} slotName The name of the slot ('morning', 'noon', 'night').
+         * @returns {void}
+         */
+        function toggleTakenStatus(id, slotName) {
+            const medIndex = appState.medicines.findIndex(med => med.id === id);
+            
+            if (medIndex !== -1 && appState.medicines[medIndex].slots.hasOwnProperty(slotName)) {
+                // Toggle the specific slot
+                const currentStatus = appState.medicines[medIndex].slots[slotName];
+                appState.medicines[medIndex].slots[slotName] = !currentStatus;
+                
+                saveState();
+                renderGrid(); // Re-render to reflect the change
+                
+                const medName = appState.medicines[medIndex].name;
+                const statusText = !currentStatus ? 'TAKEN' : 'UNTAKEN';
+                showNotification(`${medName} - ${slotName.toUpperCase()} marked as ${statusText}!`, 'success');
+            }
+        }
+
+        /**
+         * Saves the edited name of a medicine.
+         * @param {number} id The ID of the medicine.
+         * @param {string} newName The new name text.
+         * @returns {void}
+         */
+        function saveNameEdit(id, newName) {
+            newName = newName.trim();
+            const medIndex = appState.medicines.findIndex(med => med.id === id);
+
+            if (medIndex !== -1 && newName && newName !== appState.medicines[medIndex].name) {
+                appState.medicines[medIndex].name = newName;
+                saveState();
+                renderGrid(); // Re-render to update attributes/styling if needed
+                showNotification(`Name saved as: ${newName}`, 'success');
+            } else if (!newName) {
+                 // If name is cleared, revert to the original name (or default)
+                const originalName = appState.medicines[medIndex].name;
+                document.getElementById(`med-name-${id}`).textContent = originalName;
+                showNotification('Medicine name cannot be empty. Reverted.', 'error');
+            }
+        }
+        
+        /**
+         * Toggles the active status of a medicine (hides/shows it).
+         * @param {number} id The ID of the medicine.
+         * @param {boolean} status The desired active status (true = show, false = hide).
+         * @returns {void}
+         */
+        function toggleActiveStatus(id, status) {
+            const medIndex = appState.medicines.findIndex(med => med.id === id);
+            if (medIndex !== -1) {
+                appState.medicines[medIndex].active = status;
+                saveState();
+                renderGrid();
+                
+                const medName = appState.medicines[medIndex].name;
+                const action = status ? 'restored' : 'closed (hidden)';
+                showNotification(`${medName} successfully ${action}.`, 'success');
+            }
+        }
+
+        /**
+         * Manual reset function triggered by the button.
+         * Resets all 'taken' statuses to false.
+         * @returns {void}
+         */
+        function manualReset() {
+            // Use a custom modal-like confirmation instead of alert/confirm
+            const confirmReset = document.createElement('div');
+            confirmReset.className = 'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center';
+            confirmReset.innerHTML = `
+                <div class="bg-white p-8 rounded-xl shadow-2xl max-w-sm text-center">
+                    <h2 class="text-2xl font-bold mb-4 text-red-600">Confirm Daily Reset</h2>
+                    <p class="mb-6 text-gray-700">Are you sure you want to mark ALL time slots as untaken for today? This action cannot be undone.</p>
+                    <div class="flex justify-center space-x-4">
+                        <button id="cancel-reset" class="px-5 py-2 bg-gray-300 text-gray-800 rounded-lg hover:bg-gray-400 transition">Cancel</button>
+                        <button id="confirm-reset" class="px-5 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition">Yes, Reset</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(confirmReset);
+
+            document.getElementById('cancel-reset').onclick = () => document.body.removeChild(confirmReset);
+            document.getElementById('confirm-reset').onclick = () => {
+                document.body.removeChild(confirmReset);
+                
+                // Reset all slots
+                appState.medicines.forEach(med => {
+                    med.slots.morning = false;
+                    med.slots.noon = false;
+                    med.slots.night = false;
+                });
+                
+                saveState();
+                renderGrid();
+                showNotification('Manual daily reset complete! All slots marked as untaken.', 'success');
+            };
+        }
+        
+        /**
+         * Restores all hidden medicines by setting their active status to true.
+         * @returns {void}
+         */
+        function restoreAllHidden() {
+            const hiddenCount = appState.medicines.filter(med => !med.active).length;
+            if (hiddenCount === 0) {
+                showNotification('No medicines are currently hidden.', 'error');
+                return;
+            }
+
+            appState.medicines.forEach(med => {
+                med.active = true;
+            });
+            saveState();
+            renderGrid();
+            showNotification(`Successfully restored ${hiddenCount} hidden medicine(s)!`, 'success');
+        }
+
+        /**
+         * Copies text to the clipboard using the recommended document.execCommand method.
+         * @param {string} text The text content to copy.
+         */
+        function copyToClipboard(text) {
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            tempInput.style.position = 'absolute';
+            tempInput.style.left = '-9999px';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            
+            let success = false;
+            try {
+                success = document.execCommand('copy');
+            } catch (err) {
+                console.error('Copy failed:', err);
+            }
+            
+            document.body.removeChild(tempInput);
+
+            if (success) {
+                showNotification('Copied to clipboard!', 'success');
+            } else {
+                showNotification('Could not copy automatically. Please copy manually.', 'error');
+            }
+        }
+
+        /**
+         * Closes the Tip Jar Modal.
+         */
+        function closeTipJarModal() {
+            document.getElementById('tip-modal').classList.add('hidden');
+        }
+
+        /**
+         * Opens and populates the Tip Jar Modal.
+         */
+        function openTipJarModal() {
+            const modal = document.getElementById('tip-modal');
+            const modalContent = modal.querySelector('div');
+
+            // Set the modal content dynamically, removing the PayPal link
+            modalContent.innerHTML = `
+                <h2 class="text-3xl font-bold mb-4 text-blue-900">Support MedTrack!</h2>
+                <p class="text-md text-gray-700 mb-6">
+                    If you find this tracker useful, consider buying the developer a coffee. Your support keeps it ad-free and maintained.
+                </p>
+                
+                <!-- Direct Bank Transfer Details -->
+                <div class="pt-2"> 
+                    <h3 class="text-xl font-semibold mb-3 text-gray-800">Tip via Direct Bank Transfer (IBAN)</h3>
+                    <p class="text-sm text-gray-600 mb-4">Use the details below to send a tip:</p>
+
+                    <!-- IBAN Display -->
+                    <div class="p-3 bg-gray-100 rounded-lg text-left mb-4 break-words">
+                        <p class="text-xs font-medium text-gray-500">Account Holder:</p>
+                        <p class="font-bold text-gray-800 mb-2">${ACCOUNT_HOLDER}</p>
+
+                        <p class="text-xs font-medium text-gray-500">IBAN:</p>
+                        <p id="iban-number" class="font-mono text-base font-bold text-blue-700">${IBAN_ACCOUNT}</p>
+                        
+                        <p class="text-xs font-medium text-gray-500 mt-2">BIC / SWIFT:</p>
+                        <p class="font-mono text-base font-bold text-blue-700">${BIC_SWIFT_CODE}</p>
+                    </div>
+
+                    <!-- Copy IBAN Button -->
+                    <button onclick="copyToClipboard('${IBAN_ACCOUNT}')"
+                        class="w-full py-2 bg-blue-500 text-white font-medium rounded-lg hover:bg-blue-600 transition">
+                        Copy IBAN
+                    </button>
+                </div>
+
+                <button id="close-modal" onclick="closeTipJarModal()"
+                    class="mt-6 text-gray-500 hover:text-gray-700 transition">
+                    Close
+                </button>
+            `;
+
+            modal.classList.remove('hidden');
+
+            // Close modal when clicking outside of it
+            modal.onclick = (event) => {
+                if (event.target === modal) {
+                    closeTipJarModal();
+                }
+            };
+        }
+        
+        // --- Initialization ---
+        window.onload = () => {
+            loadState();
+            checkAndResetDailyData(); // Perform the midnight reset check
+            renderGrid();
+
+            document.getElementById('reset-button').addEventListener('click', manualReset);
+            document.getElementById('restore-hidden-button').addEventListener('click', restoreAllHidden);
+        };
+    </script>
+</body>
+</html>
